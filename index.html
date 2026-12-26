@@ -15,6 +15,10 @@ small{color:#666} details{margin-top:18px}
 <p class="sub">Paste a hackathon or bounty link and its official rules text. Four specialist agents check
 <b>eligibility, prizes, deadline and card/payment risk</b> in your browser — no key, no server — and return a verdict.</p>
 
+<div class="card"><label>Ask the agent network</label>
+<textarea id="chatInput" data-agent-check="input" rows="3" placeholder="Paste an opportunity and its rules, e.g. Is this hackathon open to China residents? Prize $5,000, deadline Jan 12, credit card required to claim."></textarea>
+<button id="chatSend" data-agent-check="send">Send to agents</button>
+<div id="chatOut"></div></div>
 <label>Opportunity URL</label><input id="url" placeholder="https://…devpost.com/">
 <label>Official rules text (paste from the rules page)</label>
 <textarea id="rules" rows="9" placeholder="Eligibility, prizes, deadline, payment requirements…"></textarea>
@@ -28,12 +32,12 @@ small{color:#666} details{margin-top:18px}
 </div>
 <div id="out"></div>
 
-<details><summary>⚙ Optional LLM settings (bring your own key)</summary>
+<details open><summary>⚙ Optional LLM settings (bring your own key)</summary>
 <p><small>Optional. The rule engine above needs no key. If you add an OpenAI-compatible router,
 your key is sent only to that router, never to this site or peer sites, and is not stored unless you save it.</small></p>
-<label>Router endpoint</label><input id="llmEndpoint" placeholder="https://api.otari.ai/api/v1">
-<label>Model</label><input id="llmModel" placeholder="alibaba/qwen3.8-flash">
-<label>API key</label><input id="llmKey" type="password" autocomplete="off">
+<label>Router endpoint</label><input id="llmEndpoint" value="https://api.otari.ai/api/v1">
+<label>Model</label><input id="llmModel" value="alibaba/qwen3.8-flash">
+<label>API key</label><input id="llmKey" type="password" autocomplete="off" data-agent-check="key" placeholder="Your Otari / router API key (optional)">
 <button class="secondary" id="llmBtn">Summarize verdict with my LLM</button>
 <div id="llmOut"></div></details>
 
@@ -63,6 +67,44 @@ async function run(){
   $("out").innerHTML+=`<div class="card"><div class="verdict ${v.verdict}">${v.verdict} · ${v.score}/100</div>
   <p>${v.action}</p><small>Grounded only in supplied text. Confirm on the official rules page; stop at any card/payment step.</small></div>`;
 }
+
+$("chatSend").onclick=async()=>{
+  const msg=$("chatInput").value.trim(); if(!msg) return;
+  $("rules").value=msg; await run();
+  const key=$("llmKey").value.trim();
+  if(key){
+    $("chatOut").innerHTML="<p>Front agent asking the model…</p>";
+    try{
+      const {def}=await OpportunityRuntime.loadNetwork();
+      const front=def.tools.find(t=>t.name==="opportunity_scout");
+      const res=await fetch($("llmEndpoint").value.replace(/\/$/,"")+"/chat/completions",{
+        method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},
+        body:JSON.stringify({model:$("llmModel").value,messages:[
+          {role:"system",content:(front.instructions||"")+"\nNetwork agents: "+def.tools.map(t=>t.name+": "+(t.function?.description||"")).join("; ")},
+          {role:"user",content:msg+"\n\nSpecialist results: "+JSON.stringify(last)}],
+          tools:["check_eligibility","check_prizes","check_deadline","check_card_risk"].map(n=>({type:"function",function:{name:n,description:"Run the "+n.replace("check_","")+" specialist agent on the supplied opportunity text (read-only, grounded in supplied text)",parameters:{type:"object",properties:{input:{type:"string",description:"Opportunity rules text"}},required:["input"]}}}))})});
+      let j=await res.json().catch(()=>({}));
+      const calls=j.choices?.[0]?.message?.tool_calls||[];
+      if(calls.length){
+        const msgs=[{role:"system",content:front.instructions||""},{role:"user",content:msg},j.choices[0].message];
+        for(const c of calls){
+          const fn={check_eligibility:OpportunityEngine.eligibilityAgent,check_prizes:OpportunityEngine.prizeAgent,check_deadline:OpportunityEngine.deadlineAgent,check_card_risk:OpportunityEngine.riskAgent}[c.function.name];
+          let arg={}; try{arg=JSON.parse(c.function.arguments||"{}");}catch(e){}
+          const out=fn?fn({url:"",rulesText:arg.input||msg,country:$("country").value,hasCard:false}):{error:"unknown tool"};
+          msgs.push({role:"tool",tool_call_id:c.id,content:JSON.stringify(out)});
+        }
+        const res2=await fetch($("llmEndpoint").value.replace(/\/$/,"")+"/chat/completions",{
+          method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},
+          body:JSON.stringify({model:$("llmModel").value,messages:msgs})});
+        j=await res2.json().catch(()=>j);
+      }
+      const reply=j.choices?.[0]?.message?.content||("Model router answered "+res.status+". Rule-engine verdict above stands.");
+      $("chatOut").innerHTML="<div class=card>"+reply+"</div>";
+    }catch(e){$("chatOut").textContent=String(e.message||e);}
+  } else {
+    $("chatOut").innerHTML="<div class=card>Rule-engine verdict above. Add your router key below for a model summary.</div>";
+  }
+};
 $("run").onclick=run;
 $("exTwilio").onclick=()=>loadExample("twilio");
 $("exNebius").onclick=()=>loadExample("nebius");

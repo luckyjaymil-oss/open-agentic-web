@@ -25,6 +25,7 @@ async function run(input,onStep){
   const front=def.tools.find(t=>t.name==="opportunity_scout");
   const parts=[];
   for(const name of front.tools){
+    if(name==="verdict_agent") continue; // verdict runs last, on specialist parts
     onStep&&onStep(name,"running");
     await new Promise(r=>setTimeout(r,250));
     const out=ACTIONS[name](input); parts.push(out);

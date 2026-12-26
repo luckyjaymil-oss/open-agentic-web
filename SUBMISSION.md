@@ -42,4 +42,5 @@ HTML, CSS, JavaScript, JSON, Neuro SAN agent-network format, open agentic
 web MVP specification. Optional: Mozilla Otari (BYOK).
 
 ## Try it
-[DEPLOYED URL HERE] — load the Twilio and Nebius examples.
+https://luckyjaymil-oss.github.io/open-agentic-web/ — load the Twilio and Nebius examples.
+Source: https://github.com/luckyjaymil-oss/open-agentic-web
