@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Opportunity Scout — Open Agentic Web</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:860px;margin:24px auto;padding:0 16px;line-height:1.5;color:#17202a}
+h1{font-size:28px} .sub{color:#555} label{display:block;margin:14px 0 4px;font-weight:600}
+input,textarea,select{width:100%;padding:10px;border:1px solid #bbb;border-radius:8px;box-sizing:border-box}
+button{padding:10px 18px;border:0;border-radius:8px;background:#14532d;color:#fff;cursor:pointer;margin:8px 8px 8px 0}
+button.secondary{background:#e5e7eb;color:#111}
+.card{border:1px solid #ddd;border-radius:12px;padding:14px;margin:12px 0}
+.verdict{font-size:26px;font-weight:800}.GO{color:#15803d}.CONDITIONAL{color:#b45309}.NO-GO{color:#b91c1c}
+small{color:#666} details{margin-top:18px}
+</style></head><body>
+<h1>Opportunity Scout</h1>
+<p class="sub">Paste a hackathon or bounty link and its official rules text. Four specialist agents check
+<b>eligibility, prizes, deadline and card/payment risk</b> in your browser — no key, no server — and return a verdict.</p>
+
+<label>Opportunity URL</label><input id="url" placeholder="https://…devpost.com/">
+<label>Official rules text (paste from the rules page)</label>
+<textarea id="rules" rows="9" placeholder="Eligibility, prizes, deadline, payment requirements…"></textarea>
+<label>Your country of residence</label><input id="country" value="China">
+<label>Can you bind a payment card if required?</label>
+<select id="hasCard"><option value="false">No card available</option><option value="true">Yes</option></select>
+<div>
+<button id="run">Run agent network</button>
+<button class="secondary" id="exTwilio">Load Twilio example</button>
+<button class="secondary" id="exNebius">Load Nebius example</button>
+</div>
+<div id="out"></div>
+
+<details><summary>⚙ Optional LLM settings (bring your own key)</summary>
+<p><small>Optional. The rule engine above needs no key. If you add an OpenAI-compatible router,
+your key is sent only to that router, never to this site or peer sites, and is not stored unless you save it.</small></p>
+<label>Router endpoint</label><input id="llmEndpoint" placeholder="https://api.otari.ai/api/v1">
+<label>Model</label><input id="llmModel" placeholder="alibaba/qwen3.8-flash">
+<label>API key</label><input id="llmKey" type="password" autocomplete="off">
+<button class="secondary" id="llmBtn">Summarize verdict with my LLM</button>
+<div id="llmOut"></div></details>
+
+<p><small>Agent network definition: <a href="opportunity_scout.network.json">opportunity_scout.network.json</a> ·
+Manifest: <a href="agent-manifest.json">agent-manifest.json</a> · Runtime runs entirely in your browser.
+Verdicts are grounded only in text you supply — always confirm on the official rules page.</small></p>
+
+<script src="runtime/engine.js"></script>
+<script src="runtime/runtime.js"></script>
+<script>
+const $=id=>document.getElementById(id); let last=null;
+async function loadExample(name){
+  const ex=await (await fetch("examples/"+name+".json")).json();
+  $("url").value=ex.url;$("rules").value=ex.rulesText;$("country").value=ex.country;
+  $("hasCard").value=String(ex.hasCard); run();
+}
+async function run(){
+  const input={url:$("url").value,rulesText:$("rules").value,country:$("country").value,hasCard:$("hasCard").value==="true"};
+  $("out").innerHTML="<p>Agents working…</p>";
+  const steps={};
+  const result=await OpportunityRuntime.run(input,(name,state,out)=>{
+    steps[name]=state==="done"?out:null;
+    $("out").innerHTML=Object.entries(steps).map(([n,o])=>
+      `<div class="card"><b>${n}</b> — ${o?o.status+" · score "+o.score+"<br>"+o.summary:"running…"}</div>`).join("");
+  });
+  last=result; const v=result.verdict;
+  $("out").innerHTML+=`<div class="card"><div class="verdict ${v.verdict}">${v.verdict} · ${v.score}/100</div>
+  <p>${v.action}</p><small>Grounded only in supplied text. Confirm on the official rules page; stop at any card/payment step.</small></div>`;
+}
+$("run").onclick=run;
+$("exTwilio").onclick=()=>loadExample("twilio");
+$("exNebius").onclick=()=>loadExample("nebius");
+$("llmBtn").onclick=async()=>{
+  if(!last){$("llmOut").textContent="Run the network first.";return;}
+  try{const s=await OpportunityRuntime.llmSummary(last,{endpoint:$("llmEndpoint").value,model:$("llmModel").value,key:$("llmKey").value});
+    $("llmOut").innerHTML="<div class=card>"+(s||"Fill endpoint, model and key first.")+"</div>";}
+  catch(e){$("llmOut").textContent=String(e.message||e);}
+};
+</script></body></html>
