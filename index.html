@@ -1,6 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Opportunity Scout — Open Agentic Web</title>
+<meta name="description" content="A multi-agent open agentic website that screens hackathons for eligibility, prizes, deadline and card/payment risk before you invest time.">
+<meta property="og:title" content="Opportunity Scout"><meta property="og:description" content="GO / CONDITIONAL / NO-GO screening by four specialist agents running in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='42' cy='42' r='30' fill='none' stroke='%2314532d' stroke-width='12'/%3E%3Cline x1='64' y1='64' x2='92' y2='92' stroke='%2314532d' stroke-width='14' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 body{font-family:system-ui,sans-serif;max-width:860px;margin:24px auto;padding:0 16px;line-height:1.5;color:#17202a}
 h1{font-size:30px;margin-bottom:4px} .sub{color:#555} .row{display:flex;gap:12px;flex-wrap:wrap}.row>div{flex:1;min-width:220px}
@@ -37,7 +40,7 @@ small{color:#666} details{margin-top:18px}
 <button class="secondary" id="exOAW">Load Open Agentic Web example</button>
 <button class="secondary" id="copyBtn">Copy verdict</button>
 </div>
-<div id="out"></div>
+<p id="exampleNote"><small></small></p><div id="out" aria-live="polite"></div>
 
 <details open><summary>⚙ Optional LLM settings (bring your own key)</summary>
 <p><small>Optional. The rule engine above needs no key. If you add an OpenAI-compatible router,
@@ -59,21 +62,29 @@ const $=id=>document.getElementById(id); let last=null;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const NAMES={eligibility_agent:"Eligibility agent",prize_agent:"Prize agent",deadline_agent:"Deadline agent",risk_agent:"Card / payment risk agent"};
 async function loadExample(name){
-  const ex=await (await fetch("examples/"+name+".json")).json();
-  $("url").value=ex.url;$("rules").value=ex.rulesText;$("country").value=ex.country;
-  $("hasCard").value=String(ex.hasCard); run();
+  try{
+    const ex=await (await fetch("examples/"+name+".json")).json();
+    $("url").value=ex.url;$("rules").value=ex.rulesText;$("country").value=ex.country;
+    $("hasCard").value=String(ex.hasCard);
+    $("exampleNote").innerHTML="<small>Real case: "+esc(ex.note||"")+"</small>";
+    run();
+  }catch(e){$("out").innerHTML="<div class=card>Could not load example: "+esc(e.message||e)+"</div>";}
 }
+let running=false;
 async function run(){
+  if(running)return;
+  if(!$("rules").value.trim()){$("out").innerHTML="<div class=card>Paste the official rules text first — or load one of the three real examples above.</div>";$("rules").focus();return;}
+  running=true;$("run").disabled=true;
   const input={url:$("url").value,rulesText:$("rules").value,country:$("country").value,hasCard:$("hasCard").value==="true"};
   $("out").innerHTML="<p>Agents working…</p>";
   const steps={};
-  const result=await OpportunityRuntime.run(input,(name,state,out)=>{
+  let result; try{ result=await OpportunityRuntime.run(input,(name,state,out)=>{
     steps[name]=state==="done"?out:null;
     $("out").innerHTML=Object.entries(steps).map(([n,o])=>
       `<div class="card"><b>${esc(NAMES[n]||n)}</b> <span class="chip ${o?esc(o.status):"running"}">${o?esc(o.status.toUpperCase()):"RUNNING"}</span>`+
       (o?`<div class="bar"><i style="width:${o.score}%"></i></div>${esc(o.summary)}<br><small>${esc(o.evidence||"")}</small>`:" …")+"</div>").join("");
-  });
-  last=result; const v=result.verdict;
+  });}catch(e){running=false;$("run").disabled=false;$("out").innerHTML="<div class=card>Agent network failed to load: "+esc(e.message||e)+". Serve over HTTP (node serve.js) or use the deployed site.</div>";return;}
+  last=result; const v=result.verdict; running=false;$("run").disabled=false;
   $("out").innerHTML=`<div class="card verdictCard ${v.verdict}"><div class="verdict ${v.verdict}">${v.verdict} · ${v.score}/100</div>
   <p>${esc(v.action)}</p><small>Grounded only in supplied text. Confirm on the official rules page; stop at any card/payment step.</small></div>`+$("out").innerHTML;
 }
@@ -129,4 +140,6 @@ $("llmBtn").onclick=async()=>{
     $("llmOut").innerHTML="<div class=card>"+esc(s||"Fill endpoint, model and key first.")+"</div>";}
   catch(e){$("llmOut").textContent=String(e.message||e);}
 };
+document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter")run();});
+loadExample("open-agentic-web");
 </script></body></html>
