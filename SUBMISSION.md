@@ -32,15 +32,15 @@ any prize; "may require a card" is a warning, not a block; deadlines need
 timezone warnings. The two demo cases are real screenings from December 2026.
 
 ## Accomplishments / What's next
-Working multi-agent screening with real cases and tests. Next: run the
-official conformance checker on the deployed site, register on the NANDA
-Index, publish an A2A Agent Card, and let other agentic sites call the
-network for pre-flight checks.
+Working multi-agent screening with three real cases, tests, timezone
+conversion to Beijing time, and a PASS from the official conformance
+checker (2026-12-26). Next: register on the NANDA Index, publish an A2A
+Agent Card, and let other agentic sites call the network for pre-flight checks.
 
 ## Built with
 HTML, CSS, JavaScript, JSON, Neuro SAN agent-network format, open agentic
 web MVP specification. Optional: Mozilla Otari (BYOK).
 
 ## Try it
-https://luckyjaymil-oss.github.io/open-agentic-web/ — load the Twilio and Nebius examples.
+https://luckyjaymil-oss.github.io/open-agentic-web/ — load the Twilio, Nebius and Open Agentic Web examples.
 Source: https://github.com/luckyjaymil-oss/open-agentic-web

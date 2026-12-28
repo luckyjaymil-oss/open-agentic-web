@@ -3,7 +3,12 @@
 <title>Opportunity Scout — Open Agentic Web</title>
 <style>
 body{font-family:system-ui,sans-serif;max-width:860px;margin:24px auto;padding:0 16px;line-height:1.5;color:#17202a}
-h1{font-size:28px} .sub{color:#555} label{display:block;margin:14px 0 4px;font-weight:600}
+h1{font-size:30px;margin-bottom:4px} .sub{color:#555} .row{display:flex;gap:12px;flex-wrap:wrap}.row>div{flex:1;min-width:220px}
+.chip{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;color:#fff}
+.chip.pass{background:#15803d}.chip.warn{background:#b45309}.chip.block{background:#b91c1c}.chip.unknown{background:#6b7280}.chip.running{background:#2563eb}
+.bar{height:8px;background:#e5e7eb;border-radius:99px;margin:8px 0}.bar i{display:block;height:100%;border-radius:99px;background:#14532d}
+.verdictCard{border:2px solid #14532d;background:#f0fdf4}.verdictCard.NO-GO{border-color:#b91c1c;background:#fef2f2}.verdictCard.CONDITIONAL{border-color:#b45309;background:#fffbeb}
+@media(max-width:600px){h1{font-size:24px}button{width:100%;margin:6px 0}} label{display:block;margin:14px 0 4px;font-weight:600}
 input,textarea,select{width:100%;padding:10px;border:1px solid #bbb;border-radius:8px;box-sizing:border-box}
 button{padding:10px 18px;border:0;border-radius:8px;background:#14532d;color:#fff;cursor:pointer;margin:8px 8px 8px 0}
 button.secondary{background:#e5e7eb;color:#111}
@@ -29,6 +34,8 @@ small{color:#666} details{margin-top:18px}
 <button id="run">Run agent network</button>
 <button class="secondary" id="exTwilio">Load Twilio example</button>
 <button class="secondary" id="exNebius">Load Nebius example</button>
+<button class="secondary" id="exOAW">Load Open Agentic Web example</button>
+<button class="secondary" id="copyBtn">Copy verdict</button>
 </div>
 <div id="out"></div>
 
@@ -49,6 +56,8 @@ Verdicts are grounded only in text you supply — always confirm on the official
 <script src="runtime/runtime.js"></script>
 <script>
 const $=id=>document.getElementById(id); let last=null;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const NAMES={eligibility_agent:"Eligibility agent",prize_agent:"Prize agent",deadline_agent:"Deadline agent",risk_agent:"Card / payment risk agent"};
 async function loadExample(name){
   const ex=await (await fetch("examples/"+name+".json")).json();
   $("url").value=ex.url;$("rules").value=ex.rulesText;$("country").value=ex.country;
@@ -61,11 +70,12 @@ async function run(){
   const result=await OpportunityRuntime.run(input,(name,state,out)=>{
     steps[name]=state==="done"?out:null;
     $("out").innerHTML=Object.entries(steps).map(([n,o])=>
-      `<div class="card"><b>${n}</b> — ${o?o.status+" · score "+o.score+"<br>"+o.summary:"running…"}</div>`).join("");
+      `<div class="card"><b>${esc(NAMES[n]||n)}</b> <span class="chip ${o?esc(o.status):"running"}">${o?esc(o.status.toUpperCase()):"RUNNING"}</span>`+
+      (o?`<div class="bar"><i style="width:${o.score}%"></i></div>${esc(o.summary)}<br><small>${esc(o.evidence||"")}</small>`:" …")+"</div>").join("");
   });
   last=result; const v=result.verdict;
-  $("out").innerHTML+=`<div class="card"><div class="verdict ${v.verdict}">${v.verdict} · ${v.score}/100</div>
-  <p>${v.action}</p><small>Grounded only in supplied text. Confirm on the official rules page; stop at any card/payment step.</small></div>`;
+  $("out").innerHTML=`<div class="card verdictCard ${v.verdict}"><div class="verdict ${v.verdict}">${v.verdict} · ${v.score}/100</div>
+  <p>${esc(v.action)}</p><small>Grounded only in supplied text. Confirm on the official rules page; stop at any card/payment step.</small></div>`+$("out").innerHTML;
 }
 
 $("chatSend").onclick=async()=>{
@@ -99,7 +109,7 @@ $("chatSend").onclick=async()=>{
         j=await res2.json().catch(()=>j);
       }
       const reply=j.choices?.[0]?.message?.content||("Model router answered "+res.status+". Rule-engine verdict above stands.");
-      $("chatOut").innerHTML="<div class=card>"+reply+"</div>";
+      $("chatOut").innerHTML="<div class=card>"+esc(reply)+"</div>";
     }catch(e){$("chatOut").textContent=String(e.message||e);}
   } else {
     $("chatOut").innerHTML="<div class=card>Rule-engine verdict above. Add your router key below for a model summary.</div>";
@@ -108,10 +118,15 @@ $("chatSend").onclick=async()=>{
 $("run").onclick=run;
 $("exTwilio").onclick=()=>loadExample("twilio");
 $("exNebius").onclick=()=>loadExample("nebius");
+$("exOAW").onclick=()=>loadExample("open-agentic-web");
+$("copyBtn").onclick=async()=>{if(!last){alert("Run the network first.");return;}
+  const t=`Opportunity Scout verdict: ${last.verdict.verdict} ${last.verdict.score}/100 — ${last.verdict.action}\n`+
+    last.agents.map(a=>`- ${NAMES[a.agent]||a.agent}: ${a.status} (${a.score}) ${a.summary}`).join("\n");
+  try{await navigator.clipboard.writeText(t);$("copyBtn").textContent="Copied ✓";}catch(e){prompt("Copy verdict:",t);}};
 $("llmBtn").onclick=async()=>{
   if(!last){$("llmOut").textContent="Run the network first.";return;}
   try{const s=await OpportunityRuntime.llmSummary(last,{endpoint:$("llmEndpoint").value,model:$("llmModel").value,key:$("llmKey").value});
-    $("llmOut").innerHTML="<div class=card>"+(s||"Fill endpoint, model and key first.")+"</div>";}
+    $("llmOut").innerHTML="<div class=card>"+esc(s||"Fill endpoint, model and key first.")+"</div>";}
   catch(e){$("llmOut").textContent=String(e.message||e);}
 };
 </script></body></html>

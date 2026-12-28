@@ -54,15 +54,27 @@
     const m=text.match(/(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},?\s+20\d{2}(?:\s+at\s+[\d:]+\s*(?:am|pm)?\s*(?:PT|PST|PDT|ET|EST|EDT|UTC|GMT)?)?/i)
       || text.match(/20\d{2}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2})?/);
     if(!m) return {agent:"deadline_agent",status:"unknown",score:40,summary:"No deadline date found in supplied text.",evidence:"No date matched."};
+    const tz=(m[0].match(/(PT|PST|PDT|ET|EST|EDT|UTC|GMT)\s*$/i)||[])[1];
+    const timeM=m[0].match(/(\d{1,2}):(\d{2})\s*(am|pm)?/i);
     const parsed=new Date(m[0].replace(/\s(at\s+)?[\d:]+\s*(am|pm)?\s*(PT|PST|PDT|ET|EST|EDT|UTC|GMT)?$/i,""));
+    let beijing=null;
+    if(tz&&timeM&&!isNaN(parsed)){
+      const off={PT:-8,PST:-8,PDT:-7,ET:-5,EST:-5,EDT:-4,UTC:0,GMT:0}[tz.toUpperCase()];
+      let h=parseInt(timeM[1],10)%12; if(/pm/i.test(timeM[3]||""))h+=12;
+      const utc=Date.UTC(parsed.getFullYear(),parsed.getMonth(),parsed.getDate(),h-off,parseInt(timeM[2],10));
+      beijing=new Date(utc+8*3600000).toISOString().slice(0,16).replace("T"," ")+" Beijing";
+    }
     const days=isNaN(parsed)?null:Math.ceil((parsed-(now||new Date()))/86400000);
     let score=days===null?40:days<0?0:days<3?30:days<14?65:85;
     return {agent:"deadline_agent",status:days!==null&&days<0?"block":"pass",score,deadlineText:m[0],daysLeft:days,
-      summary:`Deadline mentioned: ${m[0]}`+(days===null?" (timezone conversion needed).":days<0?" — already passed.":` — about ${days} day(s) left (confirm timezone).`),
+      summary:`Deadline mentioned: ${m[0]}`+(beijing?` (= ${beijing})`:"")+(days===null?" (timezone conversion needed).":days<0?" — already passed.":` — about ${days} day(s) left (confirm timezone).`),
       evidence:"Date parsed from supplied text; always confirm timezone on official page."};
   }
   function riskAgent(input){
-    const text=norm(input.rulesText); const flags=[];
+    // Negated requirements ("no credit card required", "no entry fee") are good news, not friction.
+    const text=norm(input.rulesText)
+      .replace(/no (credit card|card|payment method|entry fee|payment|phone verification)[^.\n]*/g,"")
+      .replace(/not required to (add|provide)[^.\n]*/g,""); const flags=[];
     const checks=[
       ["credit card",/credit card|card required|add a card|payment method required|绑卡/],
       ["payment / billing",/billing account|paid plan|purchase required|entry fee|付款|充值/],

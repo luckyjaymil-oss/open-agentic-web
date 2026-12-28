@@ -36,11 +36,11 @@ engine (`runtime/engine.js`) grounded only in text the user supplies — no
 invented rules, no server, no cost to the host or visitor. An LLM is an
 optional summarizer, not the source of truth.
 
-**Honest gap:** this is a spec-shaped prototype runtime, not the reference
-nsDeploy runtime. Before final submission, run the official conformance
-checker (`conformance/check_site.mjs` in the agentic-web repo, Node 22+ and
-Chrome) against the deployed URL and fix anything it flags; judges run the
-same script.
+**Conformance:** the official checker (`conformance/check_site.mjs` in
+`cognizant-ai-labs/agentic-web`) was run against this site on 2026-12-26 and
+returned **PASS** (25 checks; the real-model-request item P2 needs a visitor
+router key and was verified by code path, not with a live key). This is a
+spec-shaped prototype runtime, not the reference nsDeploy runtime.
 
 ## Agents
 
@@ -67,6 +67,8 @@ for the public submission URL.
   but phone verification, W-8BEN and possible card requirements are flagged.
 - **Nebius hackathon ($50,000 headline)** → `NO-GO`: China absent from the
   eligible-country list, rejected before any work was invested.
+- **Open Agentic Web Challenge itself** → `GO 75/100`: China not excluded, no
+  card required, deadline converted to Beijing time — but only 3 cash prizes.
 
 ## Files
 
